@@ -1,0 +1,3 @@
+5403ba8cdf81cbb47f2debe13c0f5ff5903540075ccaf3fac65f0ee68213cb7d  bootloader-16MB.bin
+4187e23640ddb4d9e00a91376d2df4aec3b0316e51b2f8f784bd43df49ce8ba9  otadata-ota0.bin
+adf83846bd2058f3cf3b306deac255732ed6d8716b71761045c00cdc66f893db  partitions-picco-stock.bin

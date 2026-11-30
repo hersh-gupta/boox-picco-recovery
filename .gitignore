@@ -1,0 +1,9 @@
+# Personal device backup and notes; local only
+my-device/
+
+# Flash dumps made by following the README
+/backup*.bin
+*.dump
+
+__pycache__/
+*.pyc
