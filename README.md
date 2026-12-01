@@ -60,6 +60,7 @@ tools/
   bootlog.py                   resets the device and prints its boot log (needs pyserial)
   inspect_flash.py             reads a flash dump and tells you which case you're in (read-only)
   make_layout_files.py         regenerates the two layout images below from scratch
+  catch_download_mode.py       gets the chip into download mode when stock BOOX firmware holds USB
 images/
   bootloader-16MB.bin          generic ESP-IDF bootloader, 16 MB / DIO / 80 MHz -> 0x0
   partitions-picco-stock.bin   stock Picco partition table                       -> 0x8000
@@ -77,7 +78,7 @@ You need Python 3 and esptool v5:
 
 Replace `COM3` with your port. esptool v4 uses the command name `esptool.py` and underscores (`read_flash`, `write_flash`, `erase_region`).
 
-No buttons were needed. esptool connected over USB on its own, even while the device was boot-looping.
+No buttons were needed. esptool connected over USB on its own, even while the device was boot-looping. The exception is a Picco running stock BOOX firmware, which shows no serial port at all: see [Getting off stock BOOX firmware](#getting-off-stock-boox-firmware-no-serial-port).
 
 ### 1. Read the boot log
 
@@ -143,9 +144,34 @@ Run `python tools/bootlog.py COM3` again. You should now see the firmware's own 
 
 To update the firmware later, repeat step 5 with the new file. Over-the-air updates are off for the Picco in CrossPoint, and there's only one app slot anyway.
 
+## Getting off stock BOOX firmware (no serial port)
+
+The stock BOOX firmware moves the chip's USB over to its own file-transfer device. While it runs:
+
+- Windows shows only **USB Mass Storage Device** (still USB ID `303A:1001`) and no COM port, so esptool and `bootlog.py` can't connect.
+- Restarting from the device doesn't help. It's a soft reset, and USB stays with the firmware.
+- BOOX's recovery mode needs the `safeboot` app, which is gone after Case A.
+
+The chip's ROM still turns the serial port on for about a second after a real power-on, before the firmware starts. `tools/catch_download_mode.py` waits for that port and resets the chip into download mode within a few milliseconds:
+
+1. Start it: `python tools/catch_download_mode.py COM3`. Use the port the Picco had before, or leave it out to find the port by USB ID (a little slower).
+2. Unplug the USB cable and shut the Picco down fully, not to sleep. With the cable in, USB power keeps the chip running, so it never really restarts.
+3. Plug the cable back in. Press power if it doesn't turn on by itself.
+
+The chip then waits in download mode. Back up and install firmware as in steps 2 and 5, adding `--after no-reset` to every command except the last. By default esptool restarts the chip when it finishes, and the stock firmware takes USB again.
+
+```
+esptool --port COM3 --baud 921600 --after no-reset read-flash 0 0x1000000 backup.bin
+esptool --port COM3 write-flash 0xE0000 crosspoint-2.1.0rc-picco.bin
+```
+
+To catch and write in one go: `python tools/catch_download_mode.py COM3 --flash crosspoint-2.1.0rc-picco.bin`.
+
+Tested 2026-11-30 on a Picco running stock BOOX Tiles V1.1.1. The reset went out 0.05 s after the port appeared, and CrossPoint was written and booted.
+
 ## What this doesn't bring back
 
-- **BOOX stock firmware.** In Case A, the `safeboot` recovery app and BOOX's own bootloader are gone. A full restore needs a full flash dump from an untouched Picco. With the stock layout back in place, the BOOX Tiles flasher may work again, but that hasn't been tested.
+- **BOOX stock firmware.** In Case A, the `safeboot` recovery app and BOOX's own bootloader are gone. A full restore needs a full flash dump from an untouched Picco. Stock BOOX Tiles V1.1.1 written at 0xE0000 on the restored layout does start (tested 2026-11-30). But there's no BOOX recovery mode without safeboot, and leaving it again needs [the steps above](#getting-off-stock-boox-firmware-no-serial-port).
 - **Settings.** NVS is wiped, so the firmware starts fresh (Wi-Fi and so on).
 
 ## inx-pro tip: books don't show up
