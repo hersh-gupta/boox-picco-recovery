@@ -169,9 +169,28 @@ To catch and write in one go: `python tools/catch_download_mode.py COM3 --flash 
 
 Tested 2026-11-30 on a Picco running stock BOOX Tiles V1.1.1. The reset went out 0.05 s after the port appeared, and CrossPoint was written and booted.
 
+## Going back to stock BOOX firmware
+
+BOOX publishes Picco firmware at [booxtiles.com/firmware](https://www.booxtiles.com/firmware). These are **app-only** images. They restore the stock firmware, but not the `safeboot` recovery app or BOOX's bootloader.
+
+| Version | Build | Size (bytes) | MD5 |
+|---|---|---|---|
+| v1.1.1 | 3738 | 10,388,720 | `160a4af61ce87b52274b03d141884ca8` |
+| V1.0.5 | 2959 | 9,258,096 | `3608c55b7a32a2fb5bfebbdc1af11342` |
+
+The page's "OTA update" mode first asks for the device's Recovery screen (Power + Up for 10+ seconds). That screen is the `safeboot` app, so after Case A it isn't there. Write the file with esptool instead:
+
+```
+esptool --port COM3 write-flash 0xE0000 picco-tiles-v1.1.1.bin
+```
+
+The page gets its version list from `https://en-data.boox.com/api/firmware/nano/list`. Each entry's `downloadUrlList` points at BOOX's firmware server; on 2026-12-01, v1.1.1 was `https://firmware-us.boox.com/nanoreader/160a4af61ce87b52274b03d141884ca8.bin`. Check the MD5 before flashing.
+
+Stock Tiles v1.1.1 starts fine on the restored layout (tested 2026-11-30). Without safeboot it shows "Cannot enter system recovery mode" when you try Recovery. To switch back to other firmware, use [Getting off stock BOOX firmware](#getting-off-stock-boox-firmware-no-serial-port).
+
 ## What this doesn't bring back
 
-- **BOOX stock firmware.** In Case A, the `safeboot` recovery app and BOOX's own bootloader are gone. A full restore needs a full flash dump from an untouched Picco. Stock BOOX Tiles V1.1.1 written at 0xE0000 on the restored layout does start (tested 2026-11-30). But there's no BOOX recovery mode without safeboot, and leaving it again needs [the steps above](#getting-off-stock-boox-firmware-no-serial-port).
+- **BOOX's recovery app and bootloader.** In Case A, `safeboot` (0x20000–0xE0000) and BOOX's own bootloader (0x0–0x8000) are gone, and BOOX's downloads don't include them. They can only come from a full flash dump of an untouched Picco. Copying those two regions from such a dump should work, but it hasn't been tested. Don't copy another unit's NVS.
 - **Settings.** NVS is wiped, so the firmware starts fresh (Wi-Fi and so on).
 
 ## inx-pro tip: books don't show up
