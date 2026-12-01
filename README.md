@@ -28,7 +28,7 @@ Rebooting...
 
 App-only flashers, including BOOX Tiles and the CrossPoint web flasher, never touch the bootloader or partition table, so they can't fix this. The cause was confirmed by comparing the device's flash dump with `sticky-merged.bin`. The bootloader, partition table, NVS area and otadata were byte-for-byte identical.
 
-The mistake is easy to make. inx-pro's README says to use "the target's merged factory image" for a full or recovery flash. Release 1.3.3 publishes no merged image for the Picco (`picco-recovery-merged.bin` is listed in the README but not attached), so `sticky-merged.bin` is the only merged file in the release.
+The mistake is easy to make. inx-pro's README says to use "the target's merged factory image" for a full or recovery flash. Release 1.3.3 publishes no merged image for the Picco (`picco-recovery-merged.bin` is listed in the README but not attached), so `sticky-merged.bin` is the only merged file in the release. This was reported as [inx-pro issue #39](https://github.com/obijuankenobiii/inx-pro/issues/39).
 
 ## The Picco's stock flash layout
 
@@ -48,8 +48,14 @@ This layout comes from CrossPoint's `partitions_picco.csv` ("read from a retail 
 There is **one app slot, at 0xE0000**. Picco firmware builds such as `crosspoint-*-picco.bin` and inx-pro's `picco.bin` are app-only images that go there.
 
 **Rules:**
-- Never write an app to `0x10000`. That's the generic ESP32 address, and on a Picco it lands on top of NVS, otadata and safeboot.
-- Never flash a `*-merged.bin` or factory image made for another device.
+- Never write an app to `0x10000`. That's the generic ESP32 address, and on a Picco it lands on top of NVS, otadata and safeboot. A PlatformIO upload of inx-pro's `picco` build (`pio run -e picco -t upload`) also puts the app there and writes its own partition table.
+- Never flash a `*-merged.bin` or factory image made for another device, such as `sticky-merged.bin`.
+- Don't flash a full image made for the Picco either, unless it's a full backup of the same unit. inx-pro's `picco-recovery-merged.bin` is listed in its README but isn't in any release yet. It's one block running from `0x0` to the end of the app, with blank filler between the pieces. So it would:
+  - wipe NVS (your settings)
+  - wipe safeboot
+  - replace BOOX's bootloader with a generic one
+
+  On a unit that still has BOOX's recovery mode, that's the end of it. The "recovery" in the name means it uses BOOX's layout, not that it keeps BOOX's recovery app.
 - Never run `erase-flash`. It wipes the BOOX bootloader, NVS and safeboot along with everything else.
 
 ## What's in this folder
@@ -136,7 +142,7 @@ esptool --port COM3 write-flash 0xE0000 crosspoint-2.1.0rc-picco.bin
 esptool --port COM3 write-flash 0xE0000 picco.bin
 ```
 
-The first is [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader/releases). The second is [inx-pro](https://github.com/obijuankenobiii/inx-pro/releases); use its `picco.bin`, or `picco-recovery.bin` if a release ships one.
+The first is [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader/releases). The second is [inx-pro](https://github.com/obijuankenobiii/inx-pro/releases); use its `picco.bin`, or `picco-recovery.bin` if a release ships one. Don't use `picco-recovery-merged.bin`; see the rules under [the stock flash layout](#the-piccos-stock-flash-layout).
 
 ### 6. Check it
 
@@ -202,7 +208,7 @@ inx-pro's Library lists books from an index, not from a live view of the card. O
 
 ## References
 
-- inx-pro: [release 1.3.3](https://github.com/obijuankenobiii/inx-pro/releases/tag/1.3.3), [repo and partition CSVs](https://github.com/obijuankenobiii/inx-pro)
+- inx-pro: [release 1.3.3](https://github.com/obijuankenobiii/inx-pro/releases/tag/1.3.3), [repo and partition CSVs](https://github.com/obijuankenobiii/inx-pro), [issue #39](https://github.com/obijuankenobiii/inx-pro/issues/39) (missing Picco images; the full image wipes safeboot)
 - CrossPoint: [releases](https://github.com/crosspoint-reader/crosspoint-reader/releases), [`partitions_picco.csv`](https://github.com/crosspoint-reader/crosspoint-reader/blob/develop/partitions_picco.csv)
 - CrossPoint [issue #4248](https://github.com/crosspoint-reader/crosspoint-reader/issues/4248) and [PR #4510](https://github.com/crosspoint-reader/crosspoint-reader/pull/4510): the Picco app goes at 0xE0000, and writing anything else destroys the BOOX bootloader, NVS and safeboot
 - [esptool documentation](https://docs.espressif.com/projects/esptool/)
