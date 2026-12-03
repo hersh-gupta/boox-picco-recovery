@@ -2,27 +2,23 @@
 
 Background for [the fix](../README.md): what goes wrong, how the Picco's flash is laid out, and how to do each step by hand with esptool.
 
-## What went wrong on the first Picco
+## Why a Picco gets stuck
 
-On 2026-11-29 a Picco got stuck on a "recovery" screen after an attempt to install inx-pro. BOOX's own firmware and CrossPoint both "installed successfully" afterwards, but nothing changed.
+The usual cause is a full ("merged" or "factory") image made for another device, such as inx-pro's `sticky-merged.bin` for the Seeed reTerminal Sticky. Written from address 0, it replaces:
 
-inx-pro 1.3.3's **`sticky-merged.bin`** had been flashed to it. That file is a complete factory image for a different device, the Seeed reTerminal Sticky, which has **32 MB** of flash. Written from address 0, it replaced:
+- **the bootloader**, with one that expects 32 MB of flash (the Picco has 16 MB)
+- **the partition table**, with the other device's layout
+- **the settings (NVS), BOOX's recovery app and the firmware**
 
-- **the bootloader**, with one whose header says the chip has 32 MB of flash
-- **the partition table**, with the Sticky's 32 MB layout
-- **everything after it**: the settings (NVS), BOOX's `safeboot` recovery app and the stock firmware
-
-After that, every app aborts about a second after it starts, and the Picco reboots:
+Every app then stops about a second after starting, and the Picco reboots:
 
 ```
 E (949) spi_flash: Detected size(16384k) smaller than the size in the binary image header(32768k). Probe failed.
-assert failed: __esp_system_init_fn_init_flash startup_funcs.c:118 (flash_ret == ESP_OK)
-Rebooting...
 ```
 
-App-only flashers, including BOOX's and CrossPoint's web flashers, never touch the bootloader or partition table, so they can't fix this. The cause was confirmed by comparing the Picco's flash with `sticky-merged.bin`: the bootloader, partition table, NVS area and otadata were byte-for-byte identical.
+App-only flashers, including BOOX's and CrossPoint's, never touch the bootloader or partition table. They report success but can't fix it.
 
-The mistake is easy to make. inx-pro's README says to use "the target's merged factory image" for a full flash. It lists `picco-recovery-merged.bin`, but no release includes it, so `sticky-merged.bin` is the only merged file there. Reported as [inx-pro issue #39](https://github.com/obijuankenobiii/inx-pro/issues/39).
+inx-pro's README says to use the "merged factory image" for a full install and lists `picco-recovery-merged.bin`, but no release includes it. That makes `sticky-merged.bin` easy to pick by mistake ([inx-pro issue #39](https://github.com/obijuankenobiii/inx-pro/issues/39)).
 
 ## The Picco's stock flash layout
 
@@ -83,7 +79,7 @@ tools/make_layout_files.py      rebuilds the partition table and otadata images 
 
 `bootloader-16MB.bin` is the ESP-IDF v5.5.2 bootloader from inx-pro 1.3.3's `sticky-merged.bin`, re-stamped by esptool for 16 MB flash. It isn't BOOX's bootloader, but it starts any Picco app. The fix uses it only when BOOX's can't be downloaded.
 
-BOOX's bootloader (`picco-stock-bootloader.bin`, 15,424 bytes, for `0x0`) and recovery app (`picco-stock-safeboot.bin`, 689,984 bytes, for `0x20000`; BOOX `nano_reader` 0.0.1+2621) are in the [`boox-stock-parts` release](https://github.com/hersh-gupta/boox-picco-recovery/releases/tag/boox-stock-parts). They come from a retail Picco received on 2026-12-02, dumped before anything was written. SHA-256:
+BOOX's bootloader (`picco-stock-bootloader.bin`, 15,424 bytes, for `0x0`) and recovery app (`picco-stock-safeboot.bin`, 689,984 bytes, for `0x20000`; BOOX `nano_reader` 0.0.1+2621) are in the [`boox-stock-parts` release](https://github.com/hersh-gupta/boox-picco-recovery/releases/tag/boox-stock-parts). They were read from an untouched retail Picco. SHA-256:
 
 ```
 1821163a9fd34bb6accb6ddfbedf1c6b0b865e23bdaa6829774051fb996c5364  picco-stock-bootloader.bin
@@ -136,7 +132,7 @@ Safeboot keeps the USB serial port, so esptool can still reach the Picco from th
 esptool --port COM3 write-flash 0x15000 images/otadata-ota0.bin
 ```
 
-Tested 2026-12-02 on a Picco that had BOOX's bootloader and recovery app put back from the release files. Using BOOX's web updater from that screen hasn't been tried.
+Tested on a Picco running CrossPoint. BOOX's web updater hasn't been tried from that screen.
 
 ## Going back to stock BOOX firmware
 
@@ -147,7 +143,7 @@ BOOX publishes Picco firmware at [booxtiles.com/firmware](https://www.booxtiles.
 | v1.1.1 | 3738 | 10,388,720 | `160a4af61ce87b52274b03d141884ca8` |
 | V1.0.5 | 2959 | 9,258,096 | `3608c55b7a32a2fb5bfebbdc1af11342` |
 
-The page gets its list from `https://en-data.boox.com/api/firmware/nano/list`. On 2026-12-01, v1.1.1 was at `https://firmware-us.boox.com/nanoreader/160a4af61ce87b52274b03d141884ca8.bin`.
+The page gets its list from `https://en-data.boox.com/api/firmware/nano/list`. v1.1.1 is at `https://firmware-us.boox.com/nanoreader/160a4af61ce87b52274b03d141884ca8.bin`.
 
 ## inx-pro tip: books don't show up
 
