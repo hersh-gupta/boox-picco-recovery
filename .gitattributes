@@ -1,1 +1,5 @@
 *.bin binary
+# Windows launcher: stored with CRLF and never converted (cmd.exe needs CRLF for labels)
+*.bat -text
+# Mac/Linux launcher: always LF
+*.command text eol=lf
